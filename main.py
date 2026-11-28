@@ -8,11 +8,14 @@ from pathlib import Path
 
 from mininet.cli import CLI
 
-from sdndos_network.hosts import create_network, start_servers
+from sdndos_network.hosts import Topology, create_network, start_servers
+from sdndos_traffic.runner import run_scenario
+from sdndos_traffic.scenario import Scenario, load_scenario
 
 ROOT = Path(__file__).resolve().parent
 CONTROLLER_LOG = ROOT / "controller.log"
 OPENFLOW_PORT = 6653
+RUNS_DIR = ROOT / "runs"
 
 
 def elevate_privileges():
@@ -116,6 +119,35 @@ def watch_controller(proc: subprocess.Popen, stopping: threading.Event, interval
     return thread
 
 
+def scenario_command(topo: Topology, scenario: Scenario | str):
+    """Run a given scenario."""
+    try:
+        if isinstance(scenario, str):
+            scenario = load_scenario(scenario)
+        run_scenario(topo.net, scenario, RUNS_DIR, topo.servers, topo.external)
+    except (OSError, ValueError, SyntaxError) as e:
+        print(f"*** Couldn't run scenario: {e}")
+
+
+class TestbedCLI(CLI):
+    """Mininet shell with an added scenario command."""
+
+    def __init__(self, topo: Topology, *args, **kwargs):
+        self.topo = topo
+        super().__init__(topo.net, *args, **kwargs)
+
+    def do_scenario(self, line):
+        path = line.strip()
+        if not path:
+            print("Usage: scenario <path to scenario file>")
+            return
+        scenario_command(self.topo, path)
+
+    def help_scenario(self):
+        print("Run a scenario file on this network, then come back to this prompt.\n"
+              "Usage: scenario scenarios/dos.py    (^C stops the scenario early)")
+
+
 def stop_controller(proc: subprocess.Popen, timeout: float = 5):
     proc.terminate()
     try:
@@ -140,7 +172,23 @@ if __name__ == "__main__":
         default="switches/dumb_switch_block.py",
         help="Path to the switch file you want to use."
     )
+    parser.add_argument(
+        "--scenario", type=str, required=False,
+        help="Run this scenario file automatically instead of opening the Mininet shell."
+    )
+    parser.add_argument(
+        "--shell", action="store_true",
+        help="With --scenario, open the Mininet shell once the scenario finishes."
+    )
     args = parser.parse_args()
+    if args.shell and not args.scenario:
+        parser.error("--shell only makes sense with --scenario (the shell opens by default)")
+    scenario = None
+    if args.scenario:
+        try:
+            scenario = load_scenario(args.scenario)
+        except (OSError, ValueError, SyntaxError) as e:
+            parser.error(f"couldn't load scenario: {e}")
 
     elevate_privileges()
 
@@ -159,7 +207,11 @@ if __name__ == "__main__":
         topo.net.start()
 
         procs = start_servers(topo.servers)
-        CLI(topo.net)
+
+        if scenario is not None:
+            scenario_command(topo, scenario)
+        if scenario is None or args.shell:
+            TestbedCLI(topo)
     finally:
         stopping.set()
 

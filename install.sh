@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 sudo apt-get update
-sudo apt-get install -y mininet openvswitch-switch hping3 curl git
+sudo apt-get install -y mininet openvswitch-switch hping3 curl git iptables
 
 if ! command -v uv >/dev/null 2>&1; then
     curl -LsSf https://astral.sh/uv/install.sh | sh
