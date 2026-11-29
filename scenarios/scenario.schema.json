@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scenario.schema.json",
+  "title": "SDN DoS testbed scenario",
+  "description": "A timeline of traffic generators, each running on a set of external hosts. All times are seconds from the start of the scenario. Keys starting with _ are comments. The loader in sdndos_traffic/scenario.py is the authority; this schema is for editor hints.",
+  "type": "object",
+  "required": ["servers", "external", "traffic"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "_description": {"type": "string", "description": "What the scenario tests. Saved into each run's scenario.json."},
+    "name": {"type": "string", "minLength": 1, "description": "Used in run directory names. Defaults to the file name."},
+    "servers": {"type": "integer", "minimum": 1, "maximum": 254, "description": "Number of servers (i0, i1, ...) in the network, each running an HTTP server on port 80."},
+    "external": {"type": "integer", "minimum": 1, "maximum": 254, "description": "Number of external hosts (e0, e1, ...) in the network. Traffic generators run on these."},
+    "traffic": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [{"$ref": "#/$defs/benign"}, {"$ref": "#/$defs/attack"}]
+      }
+    },
+    "tail": {"type": "number", "minimum": 0, "default": 5, "description": "Seconds to keep running after the last generator ends."},
+    "syncookies": {"type": "boolean", "default": false, "description": "SYN cookies on the servers. They make servers immune to SYN floods, so they're off by default."}
+  },
+  "patternProperties": {"^_": {}},
+  "additionalProperties": false,
+  "$defs": {
+    "hosts": {
+      "description": "A host name (\"e9\"), an inclusive range (\"e0-e4\"), or a list of either.",
+      "oneOf": [
+        {"$ref": "#/$defs/host_or_range"},
+        {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/host_or_range"}}
+      ]
+    },
+    "host_or_range": {"type": "string", "pattern": "^[A-Za-z]+\\d+(-[A-Za-z]*\\d+)?$"},
+    "burst": {
+      "type": "object",
+      "description": "A period where a benign generator runs at a different rate, e.g. a flash crowd.",
+      "required": ["start", "duration", "rate"],
+      "properties": {
+        "start": {"type": "number", "minimum": 0, "description": "Seconds after the generator starts."},
+        "duration": {"type": "number", "exclusiveMinimum": 0},
+        "rate": {"type": "number", "exclusiveMinimum": 0, "description": "Requests per second per host during the burst."}
+      },
+      "patternProperties": {"^_": {}},
+      "additionalProperties": false
+    },
+    "benign": {
+      "type": "object",
+      "description": "Normal HTTP clients. Each host picks a random target for every request.",
+      "required": ["type", "hosts", "targets"],
+      "properties": {
+        "type": {"const": "benign"},
+        "hosts": {"$ref": "#/$defs/hosts"},
+        "targets": {"$ref": "#/$defs/hosts", "description": "Server names, e.g. \"i0-i2\"."},
+        "rate": {"type": "number", "exclusiveMinimum": 0, "default": 2, "description": "Average requests per second per host."},
+        "start": {"type": "number", "minimum": 0, "default": 0},
+        "duration": {"type": "number", "exclusiveMinimum": 0, "default": 60},
+        "bursts": {"type": "array", "items": {"$ref": "#/$defs/burst"}, "default": []},
+        "timeout": {"type": "number", "exclusiveMinimum": 0, "default": 3, "description": "Seconds before a request counts as failed."},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 80}
+      },
+      "patternProperties": {"^_": {}},
+      "additionalProperties": false
+    },
+    "attack": {
+      "type": "object",
+      "description": "hping3 flood from every listed host to one target. Several hosts make a DDoS.",
+      "required": ["type", "hosts", "target"],
+      "properties": {
+        "type": {"const": "attack"},
+        "hosts": {"$ref": "#/$defs/hosts"},
+        "target": {"type": "string", "description": "Server name, e.g. \"i1\"."},
+        "rate": {"type": "number", "minimum": 0, "default": 1000, "description": "Packets per second per host, 0 for as fast as possible."},
+        "start": {"type": "number", "minimum": 0, "default": 10},
+        "duration": {"type": "number", "exclusiveMinimum": 0, "default": 20},
+        "kind": {"enum": ["syn", "udp", "icmp"], "default": "syn"},
+        "spoof": {"type": "boolean", "default": false, "description": "Random source addresses."},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 80},
+        "drop_rsts": {"type": "boolean", "default": true, "description": "For SYN floods, stop the attacker's kernel answering SYN-ACKs with RSTs, so the flood actually fills the server's queue."}
+      },
+      "patternProperties": {"^_": {}},
+      "additionalProperties": false
+    }
+  }
+}

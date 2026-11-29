@@ -137,28 +137,27 @@ def scenario_command(topo: Topology, scenario: Scenario | str, options: RunOptio
             scenario = load_scenario(scenario)
         run_scenario(topo.net, scenario, RUNS_DIR, topo.servers, topo.external,
                      switch_file=options.switch_file, event_log=CONTROLLER_EVENTS, ui=options.ui)
-    except (OSError, ValueError, SyntaxError) as e:
+    except (OSError, ValueError) as e:
         print(f"*** Couldn't run scenario: {e}")
 
 
 class TestbedCLI(CLI):
     """Mininet shell with an added scenario command."""
 
-    def __init__(self, topo: Topology, options: RunOptions, *args, **kwargs):
+    def __init__(self, topo: Topology, options: RunOptions, scenario: Scenario, *args, **kwargs):
         self.topo = topo
         self.options = options
+        self.scenario = scenario
         super().__init__(topo.net, *args, **kwargs)
 
     def do_scenario(self, line):
         path = line.strip()
-        if not path:
-            print("Usage: scenario <path to scenario file>")
-            return
-        scenario_command(self.topo, path, self.options)
+        scenario_command(self.topo, path or self.scenario, self.options)
 
     def help_scenario(self):
         print("Run a scenario file on this network, then come back to this prompt.\n"
-              "Usage: scenario scenarios/dos.py    (^C stops the scenario early)")
+              "Usage: scenario scenarios/dos.json    (^C stops the scenario early)")
+        print(f"       scenario                      (reruns {self.scenario.name})")
 
 
 def stop_controller(proc: subprocess.Popen, timeout: float = 5):
@@ -173,12 +172,8 @@ def stop_controller(proc: subprocess.Popen, timeout: float = 5):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="DoS-responding SDN testbed")
     parser.add_argument(
-        "-s", "--num-servers", type=int, required=True,
-        help="The number of internal servers running applications."
-    )
-    parser.add_argument(
-        "-e", "--num-external", type=int, required=True,
-        help="The number of external hosts to send traffic to the internal hosts."
+        "scenario", type=str,
+        help="Scenario file (e.g. scenarios/dos.json). Sets the network size and the traffic to run."
     )
     parser.add_argument(
         "-S", "--switch", type=str, required=False,
@@ -186,26 +181,24 @@ if __name__ == "__main__":
         help="Path to the switch file you want to use."
     )
     parser.add_argument(
-        "--scenario", type=str, required=False,
-        help="Run this scenario file automatically instead of opening the Mininet shell."
+        "--shell", action="store_true",
+        help="Open the Mininet shell once the scenario finishes."
     )
     parser.add_argument(
-        "--shell", action="store_true",
-        help="With --scenario, open the Mininet shell once the scenario finishes."
+        "--no-run", action="store_true",
+        help="Only build the scenario's network and open the Mininet shell (`scenario` runs it from there)."
     )
     parser.add_argument(
         "--no-tui", action="store_true",
         help="Print plain progress lines instead of the live view (automatic when output isn't a terminal)."
     )
     args = parser.parse_args()
-    if args.shell and not args.scenario:
-        parser.error("--shell only makes sense with --scenario (the shell opens by default)")
-    scenario = None
-    if args.scenario:
-        try:
-            scenario = load_scenario(args.scenario)
-        except (OSError, ValueError, SyntaxError) as e:
-            parser.error(f"couldn't load scenario: {e}")
+    if args.shell and args.no_run:
+        parser.error("--no-run already opens the shell, drop --shell")
+    try:
+        scenario = load_scenario(args.scenario)
+    except (OSError, ValueError) as e:
+        parser.error(f"couldn't load scenario: {e}")
 
     elevate_privileges()
 
@@ -220,16 +213,16 @@ if __name__ == "__main__":
         wait_for_controller(osken)
         watch_controller(osken, stopping)
 
-        topo = create_network(args.num_servers, args.num_external)
+        topo = create_network(scenario.servers, scenario.external)
         topo.net.start()
 
         procs = start_servers(topo.servers)
         options = RunOptions(switch_file=args.switch, ui=not args.no_tui and sys.stdout.isatty())
 
-        if scenario is not None:
+        if not args.no_run:
             scenario_command(topo, scenario, options)
-        if scenario is None or args.shell:
-            TestbedCLI(topo, options)
+        if args.no_run or args.shell:
+            TestbedCLI(topo, options, scenario)
     finally:
         stopping.set()
 

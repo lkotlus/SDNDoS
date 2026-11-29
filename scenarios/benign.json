@@ -1,0 +1,10 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "Normal traffic. Measures baseline latency and false positives.",
+  "name": "benign",
+  "servers": 3,
+  "external": 5,
+  "traffic": [
+    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 2, "duration": 60}
+  ]
+}

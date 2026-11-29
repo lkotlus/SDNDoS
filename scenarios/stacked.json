@@ -1,0 +1,16 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "Everything at once: normal traffic with a flash crowd, a DoS on i1, a spoofed DoS on i2, and a DDoS on i0, overlapping in time.",
+  "name": "stacked",
+  "servers": 3,
+  "external": 10,
+  "traffic": [
+    {
+      "type": "benign", "hosts": "e0-e3", "targets": "i0-i2", "rate": 2, "duration": 80,
+      "bursts": [{"_comment": "flash crowd", "start": 60, "duration": 10, "rate": 20}]
+    },
+    {"type": "attack", "kind": "syn", "hosts": "e4", "target": "i1", "rate": 1000, "start": 15, "duration": 20},
+    {"type": "attack", "kind": "syn", "hosts": "e5", "target": "i2", "rate": 1000, "start": 25, "duration": 20, "spoof": true},
+    {"type": "attack", "kind": "syn", "hosts": "e6-e9", "target": "i0", "rate": 150, "start": 35, "duration": 20}
+  ]
+}

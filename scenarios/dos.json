@@ -1,0 +1,11 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "Normal traffic with one host performing a SYN flood on i1 from 20s to 40s.",
+  "name": "dos",
+  "servers": 3,
+  "external": 10,
+  "traffic": [
+    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 2, "duration": 60},
+    {"type": "attack", "kind": "syn", "hosts": "e9", "target": "i1", "rate": 1000, "start": 20, "duration": 20}
+  ]
+}
