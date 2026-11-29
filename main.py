@@ -4,16 +4,19 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from mininet.cli import CLI
 
 from sdndos_network.hosts import Topology, create_network, start_servers
+from sdndos_switch.events import ENV_VAR as EVENT_LOG_ENV
 from sdndos_traffic.runner import run_scenario
 from sdndos_traffic.scenario import Scenario, load_scenario
 
 ROOT = Path(__file__).resolve().parent
 CONTROLLER_LOG = ROOT / "controller.log"
+CONTROLLER_EVENTS = ROOT / "controller_events.jsonl"
 OPENFLOW_PORT = 6653
 RUNS_DIR = ROOT / "runs"
 
@@ -40,6 +43,8 @@ def start_controller(switch_path: str) -> subprocess.Popen:
     # Add the repo root to the osken-manager path
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT), env.get("PYTHONPATH")]))
+    CONTROLLER_EVENTS.write_text("")
+    env[EVENT_LOG_ENV] = str(CONTROLLER_EVENTS)
     with open(CONTROLLER_LOG, "w") as log:
         return subprocess.Popen(
             [str(manager), str(Path(switch_path).resolve())],
@@ -119,12 +124,19 @@ def watch_controller(proc: subprocess.Popen, stopping: threading.Event, interval
     return thread
 
 
-def scenario_command(topo: Topology, scenario: Scenario | str):
+@dataclass
+class RunOptions:
+    switch_file: str
+    ui: bool
+
+
+def scenario_command(topo: Topology, scenario: Scenario | str, options: RunOptions):
     """Run a given scenario."""
     try:
         if isinstance(scenario, str):
             scenario = load_scenario(scenario)
-        run_scenario(topo.net, scenario, RUNS_DIR, topo.servers, topo.external)
+        run_scenario(topo.net, scenario, RUNS_DIR, topo.servers, topo.external,
+                     switch_file=options.switch_file, event_log=CONTROLLER_EVENTS, ui=options.ui)
     except (OSError, ValueError, SyntaxError) as e:
         print(f"*** Couldn't run scenario: {e}")
 
@@ -132,8 +144,9 @@ def scenario_command(topo: Topology, scenario: Scenario | str):
 class TestbedCLI(CLI):
     """Mininet shell with an added scenario command."""
 
-    def __init__(self, topo: Topology, *args, **kwargs):
+    def __init__(self, topo: Topology, options: RunOptions, *args, **kwargs):
         self.topo = topo
+        self.options = options
         super().__init__(topo.net, *args, **kwargs)
 
     def do_scenario(self, line):
@@ -141,7 +154,7 @@ class TestbedCLI(CLI):
         if not path:
             print("Usage: scenario <path to scenario file>")
             return
-        scenario_command(self.topo, path)
+        scenario_command(self.topo, path, self.options)
 
     def help_scenario(self):
         print("Run a scenario file on this network, then come back to this prompt.\n"
@@ -180,6 +193,10 @@ if __name__ == "__main__":
         "--shell", action="store_true",
         help="With --scenario, open the Mininet shell once the scenario finishes."
     )
+    parser.add_argument(
+        "--no-tui", action="store_true",
+        help="Print plain progress lines instead of the live view (automatic when output isn't a terminal)."
+    )
     args = parser.parse_args()
     if args.shell and not args.scenario:
         parser.error("--shell only makes sense with --scenario (the shell opens by default)")
@@ -207,11 +224,12 @@ if __name__ == "__main__":
         topo.net.start()
 
         procs = start_servers(topo.servers)
+        options = RunOptions(switch_file=args.switch, ui=not args.no_tui and sys.stdout.isatty())
 
         if scenario is not None:
-            scenario_command(topo, scenario)
+            scenario_command(topo, scenario, options)
         if scenario is None or args.shell:
-            TestbedCLI(topo)
+            TestbedCLI(topo, options)
     finally:
         stopping.set()
 

@@ -21,6 +21,7 @@ from os_ken.ofproto import ofproto_v1_3
 
 from sdndos_switch.actions import Actions
 from sdndos_switch.detection import Detector
+from sdndos_switch.events import EventLog
 from sdndos_switch.mitigation import Mitigator
 from sdndos_switch.models import Alert, FlowSample, MitigationRule, PollWindow
 
@@ -79,6 +80,10 @@ class BaseSwitch(app_manager.OSKenApp):
         self.actions = Actions(self)
         self.logger.info(f"Detector: {self.detector.name}, mitigator: {self.mitigator.name}")
 
+        self.event_log = EventLog()
+        self.event_log.write("startup", switch=type(self).__name__,
+                             detector=self.detector.name, mitigator=self.mitigator.name)
+
         self.monitor_thread = hub.spawn(self._monitor)
 
     def make_detector(self) -> Detector:
@@ -92,6 +97,7 @@ class BaseSwitch(app_manager.OSKenApp):
     def _dispatch(self, alerts: list[Alert]):
         """Hand every alert to the mitigator."""
         for alert in alerts:
+            self.event_log.write("alert", alert=alert)
             self.mitigator.on_alert(alert, self.actions)
 
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)  # type: ignore
@@ -297,6 +303,8 @@ class BaseSwitch(app_manager.OSKenApp):
             self.logger.warning(f"UNBLOCKED: {rule.src} -> {rule.dst}")
         else:
             self.logger.warning(f"REMOVED {rule.kind.upper()}: {rule.src or '*'} -> {rule.dst}")
+
+        self.event_log.write("rule_removed", rule=rule, reason=getattr(msg, "reason", None))
         self.mitigator.on_rule_removed(rule, self.actions)
 
     def _install_rule(self, kind, dpid, src, dst, priority, seconds,
@@ -326,6 +334,7 @@ class BaseSwitch(app_manager.OSKenApp):
                        flags=ofp.OFPFF_SEND_FLOW_REM, cookie=cookie)
         self.rules[cookie] = MitigationRule(kind, dpid, src, dst, cookie, meter_id, int(seconds))
         self._rule_index[key] = cookie
+        self.event_log.write("rule_installed", rule=self.rules[cookie], pps=pps)
         return True
 
     def _has_rule(self, kind, dpid, src, dst) -> bool:
@@ -365,6 +374,7 @@ class BaseSwitch(app_manager.OSKenApp):
         if old is not None:
             self._delete_meter(dp, old)
         self._table_miss_meter[dpid] = meter_id
+        self.event_log.write("table_miss_limit", dpid=dpid, pps=pps)
         return True
 
     def _established_sources(self, dpid, dst, min_age) -> list[str]:

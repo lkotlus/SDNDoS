@@ -6,7 +6,6 @@ network modifications here.
 from sdndos_switch.models import Alert, MitigationRule
 from sdndos_switch.actions import Actions
 
-# AGENTMSG: OpenFlow timeouts are 16 bit, so no rule can last longer than this
 MAX_RULE_SECONDS = 65535
 
 
