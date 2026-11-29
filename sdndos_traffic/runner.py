@@ -185,14 +185,14 @@ def run_scenario(net, scenario: Scenario, runs_dir: str | Path, servers: list, e
             "interrupted": interrupted, "failed_processes": len(failed),
             "switch_file": switch_file, "controller": controller,
         }, indent=2))
-        _give_back(run_dir)
+        give_back(run_dir)
 
     if failed and not interrupted:
         print(f"*** WARNING: {len(failed)} traffic process(es) failed, see {run_dir / 'output'}")
     print(f"*** Scenario {'interrupted' if interrupted else 'finished'}, logs in {run_dir}")
     if start_at is not None:
         finish_run(run_dir, interactive=ui if wait is None else wait)
-        _give_back(run_dir)
+        give_back(run_dir)
     return run_dir
 
 
