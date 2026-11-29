@@ -1,0 +1,11 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "The most basic DoS rule: if an external host sends a server more than 200 pps, block that (source, server) pair permanently.",
+  "name": "threshold-block",
+  "detectors": [
+    {"type": "threshold", "threshold_pps": 200}
+  ],
+  "mitigators": [
+    {"type": "block_source", "_block_seconds": "0 means permanent", "block_seconds": 0}
+  ]
+}

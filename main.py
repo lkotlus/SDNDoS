@@ -1,17 +1,24 @@
 import argparse
+import json
 import os
 import subprocess
 import sys
 import threading
 import time
+from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from mininet.cli import CLI
 
 from sdndos_network.hosts import Topology, create_network, start_servers
+from sdndos_results.compare import finish_comparison
+from sdndos_switch.config import ENV_VAR as SWITCH_CONFIG_ENV
+from sdndos_switch.config import SwitchConfig, load_switch
 from sdndos_switch.events import ENV_VAR as EVENT_LOG_ENV
-from sdndos_traffic.runner import run_scenario
+from sdndos_traffic.runner import give_back, run_scenario
 from sdndos_traffic.scenario import Scenario, load_scenario
 
 ROOT = Path(__file__).resolve().parent
@@ -19,6 +26,7 @@ CONTROLLER_LOG = ROOT / "controller.log"
 CONTROLLER_EVENTS = ROOT / "controller_events.jsonl"
 OPENFLOW_PORT = 6653
 RUNS_DIR = ROOT / "runs"
+CONTROLLER_APP = ROOT / "sdndos_switch" / "app.py"
 
 
 def elevate_privileges():
@@ -38,16 +46,18 @@ def elevate_privileges():
             sys.exit(1)
 
 
-def start_controller(switch_path: str) -> subprocess.Popen:
+def start_controller(switch: SwitchConfig) -> subprocess.Popen:
     manager = Path(sys.executable).parent / "osken-manager"
     # Add the repo root to the osken-manager path
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT), env.get("PYTHONPATH")]))
     CONTROLLER_EVENTS.write_text("")
     env[EVENT_LOG_ENV] = str(CONTROLLER_EVENTS)
+    assert switch.path is not None
+    env[SWITCH_CONFIG_ENV] = str(Path(switch.path).resolve())
     with open(CONTROLLER_LOG, "w") as log:
         return subprocess.Popen(
-            [str(manager), str(Path(switch_path).resolve())],
+            [str(manager), str(CONTROLLER_APP)],
             stdout=log,
             stderr=subprocess.STDOUT,
             env=env,
@@ -126,19 +136,34 @@ def watch_controller(proc: subprocess.Popen, stopping: threading.Event, interval
 
 @dataclass
 class RunOptions:
-    switch_file: str
+    switch: SwitchConfig
     ui: bool
 
 
-def scenario_command(topo: Topology, scenario: Scenario | str, options: RunOptions):
-    """Run a given scenario."""
+def new_group_dir(scenario: Scenario) -> Path:
+    """runs/<timestamp>-<scenario>/, which holds one run directory per switch."""
+    base = RUNS_DIR / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{scenario.name}"
+    path, n = base, 1
+    while path.exists():
+        n += 1
+        path = base.with_name(f"{base.name}-{n}")
+    return path
+
+
+def scenario_command(topo: Topology, scenario: Scenario | str, options: RunOptions,
+                     group_dir: Path | None = None, wait: bool | None = None) -> Path | None:
+    """
+    Returns the run directory, or None if the scenario couldn't run.
+    """
     try:
         if isinstance(scenario, str):
             scenario = load_scenario(scenario)
-        run_scenario(topo.net, scenario, RUNS_DIR, topo.servers, topo.external,
-                     switch_file=options.switch_file, event_log=CONTROLLER_EVENTS, ui=options.ui)
+        return run_scenario(topo.net, scenario, group_dir or new_group_dir(scenario), topo.servers, topo.external,
+                            switch_file=options.switch.path, event_log=CONTROLLER_EVENTS, ui=options.ui,
+                            run_name=options.switch.name, wait=wait)
     except (OSError, ValueError) as e:
         print(f"*** Couldn't run scenario: {e}")
+        return None
 
 
 class TestbedCLI(CLI):
@@ -169,6 +194,98 @@ def stop_controller(proc: subprocess.Popen, timeout: float = 5):
         proc.wait()
 
 
+@contextmanager
+def testbed(scenario: Scenario, switch: SwitchConfig):
+    """
+    Controller running the switch, plus the scenario's network with its servers started.
+    Everything is torn down on exit, so the next switch starts from a clean network.
+    """
+    osken = None
+    topo = None
+    procs = []
+    stopping = threading.Event()
+
+    try:
+        ensure_port_free()
+        osken = start_controller(switch)
+        wait_for_controller(osken)
+        watch_controller(osken, stopping)
+
+        topo = create_network(scenario.servers, scenario.external)
+        topo.net.start()
+
+        procs = start_servers(topo.servers)
+        yield topo
+    finally:
+        stopping.set()
+
+        for p in procs:
+            p.terminate()
+
+        if topo is not None:
+            topo.net.stop()
+
+        if osken is not None:
+            stop_controller(osken)
+
+
+def _interrupted(run_dir: Path) -> bool:
+    try:
+        return json.loads((run_dir / "run.json").read_text()).get("interrupted", False)
+    except (OSError, ValueError):
+        return True
+
+
+def compare_switches(scenario: Scenario, switches: list[SwitchConfig], ui: bool):
+    """
+    Run the scenario once per switch, one after another, each on a fresh controller and
+    network, then compare the runs. ^C during a run stops that run and skips the remaining switches.
+    """
+    group_dir = new_group_dir(scenario)
+    run_dirs = []
+    try:
+        for i, switch in enumerate(switches, 1):
+            print(f"*** Switch {i}/{len(switches)}: {switch.name} ({switch.path})")
+            with testbed(scenario, switch) as topo:
+                run_dir = scenario_command(topo, scenario, RunOptions(switch, ui), group_dir, wait=False)
+            if run_dir is None:
+                break
+            run_dirs.append(run_dir)
+            if _interrupted(run_dir) and i < len(switches):
+                skipped = ", ".join(s.name for s in switches[i:])
+                print(f"*** Interrupted, skipping the remaining switches: {skipped}")
+                break
+        if run_dirs:
+            finish_comparison(group_dir, run_dirs, interactive=ui)
+    finally:
+        if group_dir.exists():
+            give_back(group_dir)
+
+
+def load_switches(paths: list[str]) -> list[SwitchConfig]:
+    """
+    Load every switch file, reporting all problems at once. Schema files are skipped so
+    `-S switches/*.json` works, and repeated names get a suffix so every run has its own directory.
+    """
+    switches, errors = [], []
+    for path in paths:
+        if path.endswith(".schema.json"):
+            print(f"*** Skipping {path}, it's a schema, not a switch")
+            continue
+        try:
+            switches.append(load_switch(path))
+        except (OSError, ValueError) as e:
+            errors.append(str(e))
+    if errors:
+        raise ValueError("\n".join(errors))
+    seen = Counter()
+    for switch in switches:
+        seen[switch.name] += 1
+        if seen[switch.name] > 1:
+            switch.name = f"{switch.name}-{seen[switch.name]}"
+    return switches
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="DoS-responding SDN testbed")
     parser.add_argument(
@@ -176,13 +293,13 @@ if __name__ == "__main__":
         help="Scenario file (e.g. scenarios/dos.json). Sets the network size and the traffic to run."
     )
     parser.add_argument(
-        "-S", "--switch", type=str, required=False,
-        default="switches/dumb_switch_block.py",
-        help="Path to the switch file you want to use."
+        "-S", "--switch", type=str, nargs="+", default=["switches/threshold_block.json"],
+        help="Switch file(s) (e.g. switches/threshold_block.json). With several, the scenario runs once per "
+             "switch and the runs are compared. Put the scenario before -S."
     )
     parser.add_argument(
         "--shell", action="store_true",
-        help="Open the Mininet shell once the scenario finishes."
+        help="Open the Mininet shell once the scenario finishes (one switch only)."
     )
     parser.add_argument(
         "--no-run", action="store_true",
@@ -199,38 +316,27 @@ if __name__ == "__main__":
         scenario = load_scenario(args.scenario)
     except (OSError, ValueError) as e:
         parser.error(f"couldn't load scenario: {e}")
+    try:
+        switches = load_switches(args.switch)
+    except ValueError as e:
+        parser.error(f"couldn't load switch:\n{e}")
+    if not switches:
+        parser.error("no switch files given")
+    if (args.shell or args.no_run) and len(switches) > 1:
+        parser.error(f"--shell and --no-run work with one switch, got {len(switches)}")
 
     elevate_privileges()
 
-    osken = None
-    topo = None
-    procs = []
-    stopping = threading.Event()
-
+    ui = not args.no_tui and sys.stdout.isatty()
     try:
-        ensure_port_free()
-        osken = start_controller(args.switch)
-        wait_for_controller(osken)
-        watch_controller(osken, stopping)
-
-        topo = create_network(scenario.servers, scenario.external)
-        topo.net.start()
-
-        procs = start_servers(topo.servers)
-        options = RunOptions(switch_file=args.switch, ui=not args.no_tui and sys.stdout.isatty())
-
-        if not args.no_run:
-            scenario_command(topo, scenario, options)
-        if args.no_run or args.shell:
-            TestbedCLI(topo, options, scenario)
-    finally:
-        stopping.set()
-
-        for p in procs:
-            p.terminate()
-
-        if topo is not None:
-            topo.net.stop()
-
-        if osken is not None:
-            stop_controller(osken)
+        if len(switches) > 1:
+            compare_switches(scenario, switches, ui)
+        else:
+            options = RunOptions(switch=switches[0], ui=ui)
+            with testbed(scenario, switches[0]) as topo:
+                if not args.no_run:
+                    scenario_command(topo, scenario, options)
+                if args.no_run or args.shell:
+                    TestbedCLI(topo, options, scenario)
+    except KeyboardInterrupt:
+        print("\n*** Stopped")

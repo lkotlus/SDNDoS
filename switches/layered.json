@@ -1,0 +1,14 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Per-source and per-server thresholds plus a packet-in rate check for spoofed floods. Suspects get escalating blocks, and the controller is shielded by a cap on table misses.",
+  "name": "layered",
+  "detectors": [
+    {"type": "threshold", "threshold_pps": 200},
+    {"type": "aggregate", "threshold_pps": 500},
+    {"type": "packet_in_rate", "threshold_pps": 100}
+  ],
+  "mitigators": [
+    {"type": "escalating_block", "base_seconds": 10},
+    {"type": "protect_controller", "pps": 500}
+  ]
+}

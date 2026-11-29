@@ -1,0 +1,7 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Plain learning switch with no detection or mitigation. The baseline to compare protections against.",
+  "name": "none",
+  "detectors": [],
+  "mitigators": []
+}

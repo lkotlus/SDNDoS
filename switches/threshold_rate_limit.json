@@ -1,0 +1,11 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "If an external host sends a server more than 200 pps, cap that (source, server) pair at 100 pps instead of blocking it.",
+  "name": "threshold-rate-limit",
+  "detectors": [
+    {"type": "threshold", "threshold_pps": 200}
+  ],
+  "mitigators": [
+    {"type": "rate_limit_source", "pps": 100}
+  ]
+}

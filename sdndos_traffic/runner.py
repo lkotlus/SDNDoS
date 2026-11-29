@@ -109,7 +109,7 @@ def _controller_info(event_log: Path | None) -> dict | None:
                 info = json.loads(line)
             except json.JSONDecodeError:
                 pass
-    return {k: info[k] for k in ("switch", "detector", "mitigator")} if info else None
+    return {k: info[k] for k in ("switch", "detector", "mitigator", "config") if k in info} if info else None
 
 
 def _copy_events(event_log: Path | None, offset: int, since: float, out_path: Path):
@@ -129,15 +129,17 @@ def _copy_events(event_log: Path | None, offset: int, since: float, out_path: Pa
 
 
 def run_scenario(net, scenario: Scenario, runs_dir: str | Path, servers: list, external: list,
-                 switch_file: str | None = None, event_log: Path | None = None, ui: bool = True) -> Path:
+                 switch_file: str | None = None, event_log: Path | None = None, ui: bool = True,
+                 run_name: str | None = None, wait: bool | None = None) -> Path:
     """
-    Run a scenario to completion and return the run directory.
+    Run a scenario to completion and return the run directory. The run goes into 
+    runs_dir/run_name. Wait determines if the summary waits for a key and defaults to UI.
     """
     by_name = {h.name: h for h in [*servers, *external]}
     scenario.validate({h.name for h in external}, {h.name for h in servers})
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    run_dir = Path(runs_dir) / f"{stamp}-{scenario.name}"
+    run_dir = Path(runs_dir) / (run_name or f"{stamp}-{scenario.name}")
     for sub in ("configs", "output", "traffic", "attacks", "controller", "switch"):
         (run_dir / sub).mkdir(parents=True, exist_ok=True)
     (run_dir / "scenario.json").write_text(json.dumps(scenario.to_dict(), indent=2))
@@ -189,7 +191,7 @@ def run_scenario(net, scenario: Scenario, runs_dir: str | Path, servers: list, e
         print(f"*** WARNING: {len(failed)} traffic process(es) failed, see {run_dir / 'output'}")
     print(f"*** Scenario {'interrupted' if interrupted else 'finished'}, logs in {run_dir}")
     if start_at is not None:
-        finish_run(run_dir, interactive=ui)
+        finish_run(run_dir, interactive=ui if wait is None else wait)
         _give_back(run_dir)
     return run_dir
 
@@ -271,7 +273,7 @@ def _wait(scenario: Scenario, run_dir: Path, procs: list, end_at: float, view: L
     return False
 
 
-def _give_back(path: Path):
+def give_back(path: Path):
     """Return file ownership to the original user."""
     uid, gid = os.environ.get("SUDO_UID"), os.environ.get("SUDO_GID")
     if uid is None or gid is None:

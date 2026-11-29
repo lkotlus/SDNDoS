@@ -81,7 +81,7 @@ class BaseSwitch(app_manager.OSKenApp):
         self.logger.info(f"Detector: {self.detector.name}, mitigator: {self.mitigator.name}")
 
         self.event_log = EventLog()
-        self.event_log.write("startup", switch=type(self).__name__,
+        self.event_log.write("startup", **self.startup_info(),
                              detector=self.detector.name, mitigator=self.mitigator.name)
 
         self.monitor_thread = hub.spawn(self._monitor)
@@ -93,6 +93,10 @@ class BaseSwitch(app_manager.OSKenApp):
     def make_mitigator(self) -> Mitigator:
         """Override to choose the mitigation strategy."""
         raise NotImplementedError
+    
+    def startup_info(self) -> dict:
+        """Fields for the startup event that name this switch. Override to add more."""
+        return {"switch": type(self).__name__}
 
     def _dispatch(self, alerts: list[Alert]):
         """Hand every alert to the mitigator."""
