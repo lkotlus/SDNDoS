@@ -315,6 +315,8 @@ if __name__ == "__main__":
     if args.schema:
         print(json.dumps(schema(), indent=2))
     for f in args.files:
+        if f.endswith(".schema.json"):
+            continue
         try:
             c = load_switch(f)
             print(f"{f}: ok ({c.build_detector().name} → {c.build_mitigator().name})")
