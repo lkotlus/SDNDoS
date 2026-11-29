@@ -1,0 +1,11 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Alerts when traffic concentrates on one server, counting packets sent to the controller so spoofed floods are seen. Caps everything to the victim for 30s while letting established sources through.",
+  "name": "entropy-protect-victim",
+  "detectors": [
+    {"type": "entropy", "max_entropy": 0.5, "min_pps": 100}
+  ],
+  "mitigators": [
+    {"type": "protect_victim", "pps": 100, "seconds": 30, "trust_after": 30}
+  ]
+}

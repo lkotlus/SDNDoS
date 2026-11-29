@@ -5,6 +5,6 @@
   "servers": 3,
   "external": 5,
   "traffic": [
-    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 2, "duration": 60}
+    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 5, "duration": 60}
   ]
 }

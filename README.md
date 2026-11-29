@@ -243,6 +243,12 @@ parameters as keys:
 | `switches/aggregate_protect_victim.json` | `aggregate` (500 pps) → `protect_victim` (100 pps for 30 s) |
 | `switches/adaptive-escalating_block.json` | `adaptive` → `escalating_block` |
 | `switches/layered.json` | `threshold` + `aggregate` + `packet_in_rate` → `escalating_block` + `protect_controller` |
+| `switches/entropy_protect_victim.json` | `entropy` → `protect_victim` (100 pps for 30 s) |
+| `switches/spoof_defense.json` | `packet_in_rate` + `entropy` → `protect_victim` + `protect_controller` |
+
+`spoof_defense` targets spoofed floods. Its detectors can't name real sources, so their alerts carry only the
+victim, and `protect_victim` is the one mitigator that acts on those. In `layered`, `packet_in_rate` alerts are
+logged but no rule follows from them, because `escalating_block` needs sources to block.
 
 ### Detectors
 | Type | Alerts when | Parameters (defaults) |

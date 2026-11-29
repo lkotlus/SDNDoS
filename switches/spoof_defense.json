@@ -1,0 +1,13 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Aimed at spoofed floods: a packet-in rate check and entropy, both answered by capping the victim, plus a permanent cap on traffic to the controller.",
+  "name": "spoof-defense",
+  "detectors": [
+    {"type": "packet_in_rate", "threshold_pps": 100},
+    {"type": "entropy", "max_entropy": 0.5, "min_pps": 100}
+  ],
+  "mitigators": [
+    {"type": "protect_victim", "pps": 100, "seconds": 30, "trust_after": 30},
+    {"type": "protect_controller", "pps": 500}
+  ]
+}
