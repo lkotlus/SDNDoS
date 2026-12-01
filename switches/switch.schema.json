@@ -352,7 +352,7 @@
     },
     "protect_victim": {
       "type": "object",
-      "description": "Caps ALL traffic to the victim at pps, trusts sources not in the alert after trust_after seconds. Sources in the alert are never trusted.",
+      "description": "Caps ALL traffic to the victim at pps, trusts sources not in the alert after trust_after seconds. Sources in the alert are never trusted. With unattributed_only, we only act on alerts that don't name sources (spoofed floods) leaving alerts with named sources to source-level mitigators.",
       "required": [
         "type"
       ],
@@ -382,6 +382,10 @@
             }
           ],
           "default": null
+        },
+        "unattributed_only": {
+          "type": "boolean",
+          "default": false
         }
       },
       "patternProperties": {

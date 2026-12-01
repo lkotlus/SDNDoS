@@ -1,0 +1,12 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Demo, stops 2 of 3 attacks: adds a per-server total, which catches the DDoS and names its sources. The spoofed flood still gets through, since no source sends enough to be named.",
+  "name": "demo-2-aggregate",
+  "detectors": [
+    {"type": "threshold", "threshold_pps": 200},
+    {"type": "aggregate", "threshold_pps": 400}
+  ],
+  "mitigators": [
+    {"type": "block_source", "block_seconds": 0}
+  ]
+}

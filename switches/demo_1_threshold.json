@@ -1,0 +1,11 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Demo, stops 1 of 3 attacks: blocks any single host sending a server more than 200 pps. Catches the DoS; the DDoS stays under the per-source limit and the spoofed flood has no real source.",
+  "name": "demo-1-threshold",
+  "detectors": [
+    {"type": "threshold", "threshold_pps": 200}
+  ],
+  "mitigators": [
+    {"type": "block_source", "block_seconds": 0}
+  ]
+}

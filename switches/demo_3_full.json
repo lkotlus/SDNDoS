@@ -1,0 +1,15 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Demo, stops all 3 attacks: adds a packet-in rate check that sees the spoofed flood. Attackers it can name are blocked; when it can't name any, it shuts the victim to everyone but hosts already talking to it.",
+  "name": "demo-3-full",
+  "detectors": [
+    {"type": "threshold", "threshold_pps": 200},
+    {"type": "aggregate", "threshold_pps": 400},
+    {"type": "packet_in_rate", "threshold_pps": 100}
+  ],
+  "mitigators": [
+    {"type": "block_source", "block_seconds": 0},
+    {"type": "protect_victim", "pps": 1, "seconds": 10, "trust_after": 3, "unattributed_only": true},
+    {"type": "protect_controller", "pps": 500}
+  ]
+}

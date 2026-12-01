@@ -1,0 +1,17 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "30-second version of stacked for demos: a DoS on i1, a spoofed DoS on i2 and a DDoS on i0, each starting 5s after the last, then a flash crowd. Pair with switches/demo_*.json.",
+  "name": "demo",
+  "servers": 3,
+  "external": 10,
+  "tail": 2,
+  "traffic": [
+    {
+      "type": "benign", "hosts": "e0-e3", "targets": "i0-i2", "rate": 5, "duration": 28,
+      "bursts": [{"_comment": "flash crowd", "start": 22, "duration": 4, "rate": 20}]
+    },
+    {"type": "attack", "kind": "syn", "hosts": "e4", "target": "i1", "rate": 1000, "start": 4, "duration": 8},
+    {"type": "attack", "kind": "syn", "hosts": "e5", "target": "i2", "rate": 1000, "start": 9, "duration": 8, "spoof": true},
+    {"type": "attack", "kind": "syn", "hosts": "e6-e9", "target": "i0", "rate": 150, "start": 14, "duration": 8}
+  ]
+}

@@ -135,21 +135,26 @@ class RateLimitSource(Mitigator):
 class ProtectVictim(Mitigator):
     """
     Caps ALL traffic to the victim at pps, trusts sources not in the alert after 
-    trust_after seconds. Sources in the alert are never trusted.
+    trust_after seconds. Sources in the alert are never trusted. With 
+    unattributed_only, we only act on alerts that don't name sources (spoofed floods)
+    leaving alerts with named sources to source-level mitigators.
     """
     name = "protect_victim"
 
     def __init__(self, pps: int = 100, seconds: int = 30, trust_after: float = 30.0,
-                 burst: int | None = None):
+                 burst: int | None = None, unattributed_only: bool = False):
         if seconds < 1:
             raise ValueError("ProtectVictim needs a timeout, a permanent victim-wide limit never lifts")
         self.pps = pps
         self.seconds = seconds
         self.trust_after = trust_after
         self.burst = burst
+        self.unattributed_only = unattributed_only
 
     def on_alert(self, alert: Alert, actions: Actions) -> None:
         if alert.victim is None:
+            return
+        if self.unattributed_only and alert.sources:
             return
         if not actions.rate_limit(alert.dpid, None, alert.victim, self.pps, self.seconds, self.burst):
             return

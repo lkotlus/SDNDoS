@@ -161,6 +161,7 @@ shared timeline. All times are in seconds from the start of the scenario.
 | `scenarios/dos.json` | One host SYN-floods `i1` at 1,000 pps. |
 | `scenarios/ddos.json` | Five hosts SYN-flood `i1` at 150 pps each. Each stays under a 200 pps per-source threshold, but together they send 750 pps. |
 | `scenarios/stacked.json` | Benign traffic with a flash crowd, plus a DoS, a spoofed DoS and a DDoS against different servers, overlapping in time. |
+| `scenarios/demo.json` | 30-second `stacked` for live demos: a DoS, a spoofed DoS and a DDoS, 5 s apart, then a flash crowd. Pair with the `demo_*` switches. |
 
 ### Top-level keys
 | Key | Required | Default | Meaning |
@@ -245,6 +246,9 @@ parameters as keys:
 | `switches/layered.json` | `threshold` + `aggregate` + `packet_in_rate` → `escalating_block` + `protect_controller` |
 | `switches/entropy_protect_victim.json` | `entropy` → `protect_victim` (100 pps for 30 s) |
 | `switches/spoof_defense.json` | `packet_in_rate` + `entropy` → `protect_victim` + `protect_controller` |
+| `switches/demo_1_threshold.json` | `threshold` → `block_source`. Stops 1 of the 3 attacks in `demo.json`. |
+| `switches/demo_2_aggregate.json` | `threshold` + `aggregate` → `block_source`. Stops 2 of 3. |
+| `switches/demo_3_full.json` | `threshold` + `aggregate` + `packet_in_rate` → `block_source` + `protect_victim` (unattributed only) + `protect_controller`. Stops all 3. |
 
 `spoof_defense` targets spoofed floods. Its detectors can't name real sources, so their alerts carry only the
 victim, and `protect_victim` is the one mitigator that acts on those. In `layered`, `packet_in_rate` alerts are
@@ -267,7 +271,7 @@ Every detector except `packet_in_rate` requires `protected_net`, which the switc
 | `block_source` | Drops all traffic from each suspect to the victim. `0` seconds means permanent. | `block_seconds` (`0`) |
 | `escalating_block` | Temporary blocks that get longer for repeat offenders: `base_seconds` for the first offense, multiplied by `factor` for each repeat, up to `max_seconds`. A source's record is cleared after `forgive_seconds` without an incident. | `base_seconds` (`10`), `factor` (`3`), `max_seconds` (`3600`), `forgive_seconds` (`600`) |
 | `rate_limit_source` | Caps each suspect's traffic to the victim at `pps` instead of blocking it. `0` seconds means permanent. Set the detector's threshold above this cap. | `pps` (`50`), `seconds` (`0`), `burst` (`null`) |
-| `protect_victim` | Caps *all* traffic to the victim at `pps` for `seconds`. Sources that had already been sending to the victim for `trust_after` seconds are let through; suspects never are. | `pps` (`100`), `seconds` (`30`), `trust_after` (`30.0`), `burst` (`null`) |
+| `protect_victim` | Caps *all* traffic to the victim at `pps` for `seconds`. Sources that had already been sending to the victim for `trust_after` seconds are let through; suspects never are. With `unattributed_only`, it only acts on alerts that name no sources, such as spoofed floods, and leaves the rest to source-level mitigators. | `pps` (`100`), `seconds` (`30`), `trust_after` (`30.0`), `burst` (`null`), `unattributed_only` (`false`) |
 | `protect_controller` | Permanently caps the packets the switch sends to the controller at `pps`, so a flood of new flows can't overwhelm it | `pps` (`500`), `burst` (`null`) |
 
 ### Checking switches

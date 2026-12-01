@@ -79,6 +79,9 @@ def start_servers(
             for _ in range(len(servers))
         ]
 
+    for server in servers:
+        server.cmd(f"ip route add default dev {server.defaultIntf()}")
+
     return [
         servers[i].popen(cmds[i], stdout=DEVNULL, stderr=DEVNULL)
         for i in range(len(servers))
