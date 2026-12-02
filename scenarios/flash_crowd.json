@@ -1,0 +1,13 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "No attack at all. A proxy (one address, many users) sends heavy legitimate traffic to i0 from 15s to 45s, then a flash crowd of normal clients converges on i1 from 55s to 75s. Any mitigation here is a false positive.",
+  "name": "flash_crowd",
+  "servers": 3,
+  "external": 10,
+  "tail": 2,
+  "traffic": [
+    {"type": "benign", "hosts": "e0-e5", "targets": "i0-i2", "rate": 5, "duration": 88},
+    {"_comment": "proxy", "type": "benign", "hosts": "e6", "targets": "i0", "rate": 50, "start": 15, "duration": 30},
+    {"_comment": "flash crowd", "type": "benign", "hosts": "e0-e5", "targets": "i1", "rate": 15, "start": 55, "duration": 20}
+  ]
+}

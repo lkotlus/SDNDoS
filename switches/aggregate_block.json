@@ -1,0 +1,11 @@
+{
+  "$schema": "./switch.schema.json",
+  "_description": "Blocks the heavy senders to any server whose total external traffic exceeds 400 pps, so attacks spread over many sources are caught. The threshold has to suit every server at once.",
+  "name": "aggregate-block",
+  "detectors": [
+    {"type": "aggregate", "threshold_pps": 400}
+  ],
+  "mitigators": [
+    {"type": "block_source", "block_seconds": 0}
+  ]
+}

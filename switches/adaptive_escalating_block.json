@@ -1,6 +1,6 @@
 {
   "$schema": "./switch.schema.json",
-  "_description": "Learns each server's normal inbound rate and alerts on sustained deviations. Suspects are blocked temporarily, for longer on every repeat offense.",
+  "_description": "Learns each server's normal inbound rate and alerts on sustained deviations, so no threshold has to be known in advance. Suspects are blocked temporarily, for longer on every repeat offense.",
   "name": "adaptive-escalating-block",
   "detectors": [
     {"type": "adaptive", "k": 4, "min_pps": 50, "warmup": 10, "sustain": 2}

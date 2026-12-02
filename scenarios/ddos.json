@@ -1,11 +1,12 @@
 {
   "$schema": "./scenario.schema.json",
-  "_description": "Normal traffic with five hosts performing a SYN flood on i1 together from 20s to 40s. Each sends 150 pps, under a 200 pps threshold, but 750 pps combined.",
+  "_description": "Normal traffic with five hosts SYN flooding i1 together from 30s to 60s. Each sends 100 pps, well under a 200 pps per-source threshold, but 500 pps combined.",
   "name": "ddos",
   "servers": 3,
   "external": 10,
+  "tail": 2,
   "traffic": [
-    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 5, "duration": 60},
-    {"type": "attack", "kind": "syn", "hosts": "e5-e9", "target": "i1", "rate": 150, "start": 20, "duration": 20}
+    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 5, "duration": 88},
+    {"type": "attack", "kind": "syn", "hosts": "e5-e9", "target": "i1", "rate": 100, "start": 30, "duration": 30}
   ]
 }

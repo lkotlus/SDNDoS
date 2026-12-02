@@ -1,0 +1,13 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "A SYN flood on i1 from random spoofed addresses, 30s to 60s, so there is no real source to block. Two new clients first contact i1 during the attack, to show what victim-wide protection does to newcomers.",
+  "name": "spoofed",
+  "servers": 3,
+  "external": 10,
+  "tail": 2,
+  "traffic": [
+    {"type": "benign", "hosts": "e0-e3", "targets": "i0-i2", "rate": 5, "duration": 88},
+    {"_comment": "newcomers", "type": "benign", "hosts": "e4-e5", "targets": "i1", "rate": 5, "start": 40, "duration": 48},
+    {"type": "attack", "kind": "syn", "hosts": "e9", "target": "i1", "rate": 1000, "start": 30, "duration": 30, "spoof": true}
+  ]
+}

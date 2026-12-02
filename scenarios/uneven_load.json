@@ -1,0 +1,13 @@
+{
+  "$schema": "./scenario.schema.json",
+  "_description": "i0 is busy and i1 is quiet. A low-rate SYN flood on i1 from 30s to 60s stays under thresholds that suit the busy server, so fixed thresholds miss it, while a learned per-server baseline catches it.",
+  "name": "uneven_load",
+  "servers": 2,
+  "external": 10,
+  "tail": 2,
+  "traffic": [
+    {"_comment": "busy server", "type": "benign", "hosts": "e0-e3", "targets": "i0", "rate": 15, "duration": 88},
+    {"_comment": "quiet server", "type": "benign", "hosts": "e4-e5", "targets": "i1", "rate": 2, "duration": 88},
+    {"type": "attack", "kind": "syn", "hosts": "e9", "target": "i1", "rate": 120, "start": 30, "duration": 30}
+  ]
+}

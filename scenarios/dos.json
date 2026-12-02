@@ -1,11 +1,12 @@
 {
   "$schema": "./scenario.schema.json",
-  "_description": "Normal traffic with one host performing a SYN flood on i1 from 20s to 40s.",
+  "_description": "Normal traffic with one host performing a SYN flood on i1 from 30s to 60s. Shows a single-source threshold at its best, and what rate limiting lets through compared to blocking.",
   "name": "dos",
   "servers": 3,
   "external": 10,
+  "tail": 2,
   "traffic": [
-    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 5, "duration": 60},
-    {"type": "attack", "kind": "syn", "hosts": "e9", "target": "i1", "rate": 1000, "start": 20, "duration": 20}
+    {"type": "benign", "hosts": "e0-e4", "targets": "i0-i2", "rate": 5, "duration": 88},
+    {"type": "attack", "kind": "syn", "hosts": "e9", "target": "i1", "rate": 1000, "start": 30, "duration": 30}
   ]
 }

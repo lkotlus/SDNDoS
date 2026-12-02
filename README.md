@@ -158,8 +158,11 @@ shared timeline. All times are in seconds from the start of the scenario.
 | File | What happens |
 |---|---|
 | `scenarios/benign.json` | Benign traffic only. Measures the baseline and false positives. |
-| `scenarios/dos.json` | One host SYN-floods `i1` at 1,000 pps. |
-| `scenarios/ddos.json` | Five hosts SYN-flood `i1` at 150 pps each. Each stays under a 200 pps per-source threshold, but together they send 750 pps. |
+| `scenarios/dos.json` | One host SYN-floods `i1` at 1,000 pps from 30 s to 60 s. |
+| `scenarios/ddos.json` | Five hosts SYN-flood `i1` at 100 pps each from 30 s to 60 s. Each stays under a 200 pps per-source threshold, but together they send 500 pps. |
+| `scenarios/spoofed.json` | A SYN flood on `i1` from random spoofed addresses, so there is no real source to block. Two new clients first contact `i1` during the attack. |
+| `scenarios/flash_crowd.json` | No attack: a proxy sends heavy legitimate traffic to `i0`, then a flash crowd converges on `i1`. Any mitigation is a false positive. |
+| `scenarios/uneven_load.json` | A busy server and a quiet one; a low-rate flood on the quiet one stays under thresholds that suit the busy one. |
 | `scenarios/stacked.json` | Benign traffic with a flash crowd, plus a DoS, a spoofed DoS and a DDoS against different servers, overlapping in time. |
 | `demo/scenario.json` | 30-second `stacked` for live demos: a DoS, a spoofed DoS and a DDoS, 5 s apart, then a flash crowd. Pair with the `demo/switch_*` switches. |
 
@@ -241,18 +244,20 @@ parameters as keys:
 | `switches/none.json` | No protection (baseline) |
 | `switches/threshold_block.json` | `threshold` (200 pps) → `block_source` (permanent) |
 | `switches/threshold_rate_limit.json` | `threshold` (200 pps) → `rate_limit_source` (100 pps) |
-| `switches/aggregate_protect_victim.json` | `aggregate` (500 pps) → `protect_victim` (100 pps for 30 s) |
-| `switches/adaptive-escalating_block.json` | `adaptive` → `escalating_block` |
-| `switches/layered.json` | `threshold` + `aggregate` + `packet_in_rate` → `escalating_block` + `protect_controller` |
-| `switches/entropy_protect_victim.json` | `entropy` → `protect_victim` (100 pps for 30 s) |
-| `switches/spoof_defense.json` | `packet_in_rate` + `entropy` → `protect_victim` + `protect_controller` |
+| `switches/aggregate_block.json` | `aggregate` (400 pps) → `block_source` (permanent) |
+| `switches/adaptive_escalating_block.json` | `adaptive` → `escalating_block` |
+| `switches/entropy_protect_victim.json` | `entropy` → `protect_victim` (1 pps for 30 s) |
+| `switches/spoof_defense.json` | `packet_in_rate` → `protect_victim` (1 pps for 30 s, unattributed only) + `protect_controller` |
+| `switches/layered.json` | `threshold` + `aggregate` + `packet_in_rate` → `block_source` + `protect_victim` (unattributed only) + `protect_controller` |
 | `demo/switch_1_threshold.json` | `threshold` → `block_source`. Stops 1 of the 3 attacks in `demo/scenario.json`. |
 | `demo/switch_2_aggregate.json` | `threshold` + `aggregate` → `block_source`. Stops 2 of 3. |
 | `demo/switch_3_full.json` | `threshold` + `aggregate` + `packet_in_rate` → `block_source` + `protect_victim` (unattributed only) + `protect_controller`. Stops all 3. |
 
-`spoof_defense` targets spoofed floods. Its detectors can't name real sources, so their alerts carry only the
-victim, and `protect_victim` is the one mitigator that acts on those. In `layered`, `packet_in_rate` alerts are
-logged but no rule follows from them, because `escalating_block` needs sources to block.
+`spoof_defense` targets spoofed floods. Its detector can't name real sources, so its alerts carry only the
+victim, and `protect_victim` is the one mitigator that acts on those. With `unattributed_only` it leaves alerts
+that do name sources to `block_source`, which is how `layered` blocks the attackers it can name and protects
+the victim when it can't. `protect_victim` caps at 1 pps because a spoofed SYN flood fills the server's
+half-open connection queue even at much lower rates than it sends.
 
 ### Detectors
 | Type | Alerts when | Parameters (defaults) |
