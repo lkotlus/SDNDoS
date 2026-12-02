@@ -161,7 +161,7 @@ shared timeline. All times are in seconds from the start of the scenario.
 | `scenarios/dos.json` | One host SYN-floods `i1` at 1,000 pps. |
 | `scenarios/ddos.json` | Five hosts SYN-flood `i1` at 150 pps each. Each stays under a 200 pps per-source threshold, but together they send 750 pps. |
 | `scenarios/stacked.json` | Benign traffic with a flash crowd, plus a DoS, a spoofed DoS and a DDoS against different servers, overlapping in time. |
-| `scenarios/demo.json` | 30-second `stacked` for live demos: a DoS, a spoofed DoS and a DDoS, 5 s apart, then a flash crowd. Pair with the `demo_*` switches. |
+| `demo/scenario.json` | 30-second `stacked` for live demos: a DoS, a spoofed DoS and a DDoS, 5 s apart, then a flash crowd. Pair with the `demo/switch_*` switches. |
 
 ### Top-level keys
 | Key | Required | Default | Meaning |
@@ -246,9 +246,9 @@ parameters as keys:
 | `switches/layered.json` | `threshold` + `aggregate` + `packet_in_rate` → `escalating_block` + `protect_controller` |
 | `switches/entropy_protect_victim.json` | `entropy` → `protect_victim` (100 pps for 30 s) |
 | `switches/spoof_defense.json` | `packet_in_rate` + `entropy` → `protect_victim` + `protect_controller` |
-| `switches/demo_1_threshold.json` | `threshold` → `block_source`. Stops 1 of the 3 attacks in `demo.json`. |
-| `switches/demo_2_aggregate.json` | `threshold` + `aggregate` → `block_source`. Stops 2 of 3. |
-| `switches/demo_3_full.json` | `threshold` + `aggregate` + `packet_in_rate` → `block_source` + `protect_victim` (unattributed only) + `protect_controller`. Stops all 3. |
+| `demo/switch_1_threshold.json` | `threshold` → `block_source`. Stops 1 of the 3 attacks in `demo/scenario.json`. |
+| `demo/switch_2_aggregate.json` | `threshold` + `aggregate` → `block_source`. Stops 2 of 3. |
+| `demo/switch_3_full.json` | `threshold` + `aggregate` + `packet_in_rate` → `block_source` + `protect_victim` (unattributed only) + `protect_controller`. Stops all 3. |
 
 `spoof_defense` targets spoofed floods. Its detectors can't name real sources, so their alerts carry only the
 victim, and `protect_victim` is the one mitigator that acts on those. In `layered`, `packet_in_rate` alerts are
