@@ -4,7 +4,7 @@
   "name": "demo-3-full",
   "detectors": [
     {"type": "threshold", "threshold_pps": 200},
-    {"type": "aggregate", "threshold_pps": 400},
+    {"type": "aggregate", "threshold_pps": 300},
     {"type": "packet_in_rate", "threshold_pps": 100}
   ],
   "mitigators": [

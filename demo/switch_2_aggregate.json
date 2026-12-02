@@ -4,7 +4,7 @@
   "name": "demo-2-aggregate",
   "detectors": [
     {"type": "threshold", "threshold_pps": 200},
-    {"type": "aggregate", "threshold_pps": 400}
+    {"type": "aggregate", "threshold_pps": 300}
   ],
   "mitigators": [
     {"type": "block_source", "block_seconds": 0}

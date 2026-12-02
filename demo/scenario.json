@@ -12,6 +12,6 @@
     },
     {"type": "attack", "kind": "syn", "hosts": "e4", "target": "i1", "rate": 1000, "start": 4, "duration": 8},
     {"type": "attack", "kind": "syn", "hosts": "e5", "target": "i2", "rate": 1000, "start": 9, "duration": 8, "spoof": true},
-    {"type": "attack", "kind": "syn", "hosts": "e6-e9", "target": "i0", "rate": 150, "start": 14, "duration": 8}
+    {"type": "attack", "kind": "syn", "hosts": "e6-e9", "target": "i0", "rate": 100, "start": 14, "duration": 8}
   ]
 }
